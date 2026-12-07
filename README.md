@@ -25,7 +25,7 @@ A Streamlit app shows the forecast, the data, and how the model and the pipeline
 - **End-to-end pipeline, not just a notebook:** ingestion → features → training → registry → scheduled batch prediction → app.
 - **Honest evaluation:** time-based split, a "tomorrow = today" baseline that the model must beat, and a unit test that checks no feature leaks the future.
 - **Safe retraining:** a quality gate registers a new model in MLflow only if it beats both the baseline and the current model on the same test window. A rejected run keeps its reason as an MLflow tag.
-- **Runs by itself:** GitHub Actions runs the Prefect flows on schedule and keeps the data and MLflow store on a `state` branch; a hosted Streamlit demo reads it.
+- **Runs by itself:** GitHub Actions runs the Prefect flows on schedule and keeps the data and MLflow store on a `state` branch, which the Streamlit app can read as a hosted demo.
 - **Production habits:** Prefect flows in Hanoi time, idempotent upserts, retries that skip an exhausted API quota, and runs that fail loudly when data is incomplete.
 - **Explainable to non-experts:** an app where anyone can try a forecast for any past day, see which inputs mattered, and play "beat the model".
 
