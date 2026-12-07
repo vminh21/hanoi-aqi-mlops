@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "matplotlib>=3.8"]
+dev = ["pytest>=8", "matplotlib>=3.8", "pyflakes>=3"]
 app = ["streamlit>=1.40"]
 
 [build-system]

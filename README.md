@@ -2,6 +2,7 @@
 
 **A daily next-day PM2.5 forecast for Hanoi, with a production-style ML pipeline around the model.**
 
+[![CI](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![MLflow](https://img.shields.io/badge/MLflow-tracking%20%2B%20registry-0194E2?logo=mlflow&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-HistGradientBoosting-F7931E?logo=scikitlearn&logoColor=white)
@@ -230,7 +231,7 @@ Generated files (`data/`, `mlflow.db`, `mlruns/`) are git-ignored.
 | Experiment tracking & registry | MLflow (SQLite backend) |
 | Orchestration | Prefect 3 (cron schedules, retries) |
 | App | Streamlit, Altair, pydeck |
-| Quality | pytest, pyflakes, Makefile |
+| Quality | pytest, pyflakes, GitHub Actions CI, Makefile |
 
 ## Roadmap
 
