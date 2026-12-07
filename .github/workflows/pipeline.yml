@@ -3,9 +3,10 @@ name: Pipeline
 # The production scheduler. Times are UTC; Hanoi is UTC+7.
 on:
   schedule:
-    - cron: "0 0 * * *"   # 07:00 daily forecast
-    - cron: "0 2 * * *"   # 09:00 second try, in case data was late or the API quota was hit
-    - cron: "0 23 * * 0"  # Monday 06:00 weekly retrain
+    # Off the top of the hour: GitHub delays (and sometimes drops) runs scheduled at :00.
+    - cron: "17 0 * * *"   # 07:17 daily forecast
+    - cron: "17 2 * * *"   # 09:17 second try, in case data was late or the API quota was hit
+    - cron: "17 23 * * 0"  # Monday 06:17 weekly retrain
   workflow_dispatch:
     inputs:
       job:
@@ -42,7 +43,7 @@ jobs:
         id: pick
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then job="${{ inputs.job }}"
-          elif [ "${{ github.event.schedule }}" = "0 23 * * 0" ]; then job=retrain
+          elif [ "${{ github.event.schedule }}" = "17 23 * * 0" ]; then job=retrain
           else job=daily; fi
           if [ "$job" != bootstrap ] && ! git ls-remote --exit-code --heads origin state >/dev/null; then
             echo "::notice::No state branch yet. Run this workflow once with job=bootstrap."
@@ -68,7 +69,9 @@ jobs:
 
       - name: Bootstrap (full history, first model, first forecast)
         if: steps.pick.outputs.job == 'bootstrap'
-        run: python -m aqi.flows bootstrap
+        run: |
+          python -m aqi.flows bootstrap
+          python -m aqi.grid || echo "Grid fetch failed; the map fills in on the next daily run."
 
       - name: Daily forecast
         if: steps.pick.outputs.job == 'daily' && steps.skip.outputs.skip != 'true'

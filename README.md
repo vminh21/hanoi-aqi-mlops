@@ -110,6 +110,8 @@ Permutation importance confirms why: tomorrow's forecast maximum wind is the sec
 The forecast values come from the Open-Meteo Previous Runs API, i.e. what the weather model predicted about 24 hours in advance, so the model only uses information that was really available at 07:00. They correlate 0.77 with the weather that actually happened (not 1.0).
 The chart shows the model still under-shoots the sharpest spikes.
 
+> **Caveat:** the target is CAMS *modelled* PM2.5, which is itself driven by weather-model meteorology, so a weather-forecast feature is expected to help a lot here. On ground-station measurements (OpenAQ, on the roadmap) the gain may well be smaller.
+
 ## Data
 
 | Source | Variables | Coverage |
@@ -180,12 +182,12 @@ The [`pipeline`](.github/workflows/pipeline.yml) workflow is the production sche
 
 | When (Hanoi time) | Job |
 |---|---|
-| Every day 07:00 | `daily-forecast` flow (update → forecast → monitor) |
-| Every day 09:00 | Second try, skipped if today's forecast already exists |
-| Monday 06:00 | `weekly-retrain` flow (update → train → gate → refit) |
+| Every day ~07:17 | `daily-forecast` flow (update → forecast → monitor) |
+| Every day ~09:17 | Second try, skipped if today's forecast already exists |
+| Monday ~06:17 | `weekly-retrain` flow (update → train → gate → refit) |
 | Manual | `bootstrap`: full history backfill, first model, first forecast (`python -m aqi.flows bootstrap`) |
 
-Runners are temporary, so the state (daily table, forecasts, monitoring report, MLflow store) lives on the [`state`](../../tree/state) branch. The workflow keeps that store at a fixed path (`AQI_HOME=/tmp/hanoi-aqi`), because MLflow records absolute artifact paths: the same path everywhere lets any machine read a store written by a runner. Each run restores it with [`scripts/state.sh`](scripts/state.sh), runs the flow, and commits the result back as `github-actions[bot]`. Code stays on `main`.
+Runners are temporary, so the state (daily table, forecasts, monitoring report, MLflow store) lives on the [`state`](../../tree/state) branch. The workflow keeps that store at a fixed path (`AQI_HOME=/tmp/hanoi-aqi`), because MLflow records absolute artifact paths: the same path everywhere lets any machine read a store written by a runner. Each run restores it with [`scripts/state.sh`](scripts/state.sh), runs the flow, and force-pushes the result as a single snapshot commit by `github-actions[bot]`, so the branch never grows. Code stays on `main`.
 The cloud registry is separate from a local one, so version numbers differ. Use either the workflow or `make serve`, not both, against the same data.
 
 Backfill a forecast for a past day: `.venv/bin/python -m aqi.predict --run-date 2026-11-30`

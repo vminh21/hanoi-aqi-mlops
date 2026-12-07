@@ -33,29 +33,25 @@ save() {
     echo "No $HOME_DIR/data/daily_raw.parquet; refusing to save an empty state." >&2
     exit 1
   fi
-  if [ ! -d "$DIR" ]; then  # first save (bootstrap): start an orphan branch with no code
-    git worktree add --detach "$DIR"
-    git -C "$DIR" checkout --orphan "$BRANCH"
-    git -C "$DIR" rm -rfq .
-  fi
+  [ -d "$DIR" ] || git worktree add --detach "$DIR"
+  # One snapshot commit, force-pushed: the branch never grows, and clones of the repo stay small.
+  # Forecasts are kept as files inside the snapshot, so no history is lost that the app needs.
+  git -C "$DIR" checkout -q --orphan "snapshot-$$"
+  find "$DIR" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
   for f in "${FILES[@]}"; do
-    rm -rf "${DIR:?}/$f"
     if [ -e "$HOME_DIR/$f" ]; then cp -a "$HOME_DIR/$f" "$DIR/"; fi
   done
   cat > "$DIR/README.md" <<'MD'
 # Pipeline state
 
 Written by the `pipeline` GitHub Actions workflow, not by hand: the daily table,
-saved forecasts, monitoring report and the MLflow store. The code lives on `main`.
+saved forecasts, monitoring report and the MLflow store. Each run replaces this
+branch with a single snapshot commit. The code lives on `main`.
 MD
   git -C "$DIR" add -A
-  if git -C "$DIR" diff --cached --quiet; then
-    echo "State unchanged."
-    return
-  fi
   git -C "$DIR" -c user.name="github-actions[bot]" \
     -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "$msg"
-  git -C "$DIR" push -q origin "HEAD:refs/heads/$BRANCH"
+  git -C "$DIR" push -q --force origin "HEAD:refs/heads/$BRANCH"
   echo "Saved state: $(git -C "$DIR" log -1 --format='%h %s')"
 }
 
