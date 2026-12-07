@@ -9,8 +9,10 @@
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-HistGradientBoosting-F7931E?logo=scikitlearn&logoColor=white)
 ![Prefect](https://img.shields.io/badge/Prefect-3-070E10?logo=prefect&logoColor=white)
 ![Streamlit](https://img.shields.io/badge/Streamlit-app-FF4B4B?logo=streamlit&logoColor=white)
-![Status](https://img.shields.io/badge/status-in%20progress-yellow)
+[![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://hanoi-aqi-mlops-bargqqyarqddwzrxjgmwdk.streamlit.app/)
 ![License](https://img.shields.io/badge/license-MIT-green)
+
+<p align="center"><b><a href="https://hanoi-aqi-mlops-bargqqyarqddwzrxjgmwdk.streamlit.app/">▶ Live demo</a></b> · updated daily by the pipeline</p>
 
 <p align="center">
   <img src="images/ui_overview.jpg" alt="The Streamlit app: tomorrow's PM2.5 forecast for Hanoi" width="900">
@@ -25,7 +27,7 @@ A Streamlit app shows the forecast, the data, and how the model and the pipeline
 - **End-to-end pipeline, not just a notebook:** ingestion → features → training → registry → scheduled batch prediction → app.
 - **Honest evaluation:** time-based split, a "tomorrow = today" baseline that the model must beat, and a unit test that checks no feature leaks the future.
 - **Safe retraining:** a quality gate registers a new model in MLflow only if it beats both the baseline and the current model on the same test window. A rejected run keeps its reason as an MLflow tag.
-- **Runs by itself:** GitHub Actions runs the Prefect flows on schedule and keeps the data and MLflow store on a `state` branch, which the Streamlit app can read as a hosted demo.
+- **Runs by itself:** GitHub Actions runs the Prefect flows on schedule and keeps the data and MLflow store on a `state` branch, which the [hosted Streamlit demo](https://hanoi-aqi-mlops-bargqqyarqddwzrxjgmwdk.streamlit.app/) reads.
 - **Production habits:** Prefect flows in Hanoi time, idempotent upserts, retries that skip an exhausted API quota, and runs that fail loudly when data is incomplete.
 - **Explainable to non-experts:** an app where anyone can try a forecast for any past day, see which inputs mattered, and play "beat the model".
 
@@ -196,7 +198,7 @@ Backfill a forecast for a past day: `.venv/bin/python -m aqi.predict --run-date 
 
 ## App
 
-`make ui` starts a Streamlit app (in Vietnamese) for exploring and testing the project.
+`make ui` starts a Streamlit app (in Vietnamese) for exploring and testing the project. A hosted copy runs at **[hanoi-aqi-mlops-bargqqyarqddwzrxjgmwdk.streamlit.app](https://hanoi-aqi-mlops-bargqqyarqddwzrxjgmwdk.streamlit.app/)**.
 
 ![App overview](images/ui_overview.jpg)
 
