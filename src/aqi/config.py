@@ -1,4 +1,5 @@
 """Project-wide settings."""
+import os
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -17,7 +18,8 @@ PREDICTIONS_DIR = DATA_DIR / "predictions"
 REFERENCE_PATH = DATA_DIR / "reference.parquet"  # training features of the registered model
 MONITORING_PATH = DATA_DIR / "monitoring.parquet"  # saved forecasts joined with what happened
 
-MLFLOW_TRACKING_URI = f"sqlite:///{ROOT / 'mlflow.db'}"
+# Overridable so a container can keep the store on a mounted volume.
+MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{ROOT / 'mlflow.db'}")
 EXPERIMENT_NAME = "hanoi-pm25-next-day"
 MODEL_NAME = "hanoi-pm25"
 

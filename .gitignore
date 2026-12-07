@@ -7,3 +7,4 @@ mlflow.db
 .pytest_cache/
 *.egg-info/
 .state/
+docker-state/

@@ -163,6 +163,17 @@ Flow run 'daily-forecast' - Finished in state Completed()
 `make serve` starts a temporary Prefect server that lives only while the process runs.
 To keep run history and use the Prefect UI, start `prefect server start` in another terminal and set `PREFECT_API_URL=http://127.0.0.1:4200/api` before running `make serve`.
 
+### Running with Docker
+
+One image runs both the pipeline and the app. State is kept in `docker-state/` on the host.
+
+```bash
+docker compose build
+docker compose run --rm pipeline bootstrap   # once: full history, first model, first forecast
+docker compose up -d                         # Prefect scheduler + app at http://localhost:8501
+docker compose run --rm pipeline daily       # run one flow by hand (daily | retrain)
+```
+
 ### Running on GitHub Actions
 
 The [`pipeline`](.github/workflows/pipeline.yml) workflow is the production scheduler, so no laptop has to stay on:
@@ -172,7 +183,7 @@ The [`pipeline`](.github/workflows/pipeline.yml) workflow is the production sche
 | Every day 07:00 | `daily-forecast` flow (update → forecast → monitor) |
 | Every day 09:00 | Second try, skipped if today's forecast already exists |
 | Monday 06:00 | `weekly-retrain` flow (update → train → gate → refit) |
-| Manual | `bootstrap`: full history backfill, first model, first forecast |
+| Manual | `bootstrap`: full history backfill, first model, first forecast (`python -m aqi.flows bootstrap`) |
 
 Runners are temporary, so the state (daily table, forecasts, monitoring report, MLflow store) lives on the [`state`](../../tree/state) branch. Each run restores it with [`scripts/state.sh`](scripts/state.sh), runs the flow, and commits the result back as `github-actions[bot]`. Code stays on `main`.
 The cloud registry is separate from a local one, so version numbers differ. Use either the workflow or `make serve`, not both, against the same data.
@@ -221,6 +232,7 @@ hanoi-aqi-mlops/
 ├── scripts/state.sh  # restore/save pipeline state on the `state` branch
 ├── .github/workflows # ci.yml (lint + tests), pipeline.yml (scheduled runs)
 ├── images/
+├── Dockerfile, docker-compose.yml
 ├── Makefile
 └── pyproject.toml
 ```
@@ -253,6 +265,7 @@ Generated files (`data/`, `mlflow.db`, `mlruns/`) are git-ignored.
 | Experiment tracking & registry | MLflow (SQLite backend) |
 | Orchestration | Prefect 3 (flows, retries), GitHub Actions (schedule, state branch) |
 | App | Streamlit, Altair, pydeck |
+| Packaging | Docker, Docker Compose |
 | Quality | pytest, pyflakes, GitHub Actions CI, Makefile |
 
 ## Roadmap
@@ -263,7 +276,8 @@ Each step follows one module of the MLOps Zoomcamp.
 - [x] **Experiment tracking:** MLflow tracking and model registry
 - [ ] **Tuning:** hyperparameter search with Optuna, and promoting the best run with an `@champion` alias
 - [x] **Orchestration:** Prefect flows for the daily `update → predict → monitor` and the weekly `update → retrain → gate`, run on schedule by GitHub Actions
-- [ ] **Deployment:** a Docker image for the batch job, plus an optional FastAPI `/forecast` endpoint
+- [x] **Deployment:** a Docker image and compose file for the scheduler and the app, and scheduled runs on GitHub Actions
+- [ ] **Serving API:** an optional FastAPI `/forecast` endpoint
 - [x] **Monitoring (basic):** forecast-vs-actual MAE every day, compared with the baseline, with an alert in the flow log and the app
 - [ ] **Monitoring (full):** an Evidently drift report against the reference data, metrics in Postgres, a Grafana dashboard, and automatic retraining when the alert fires
 - [ ] **Best practices:** ruff with pre-commit, an integration test, GitHub Actions CI, and Terraform for cloud storage

@@ -66,10 +66,7 @@ jobs:
 
       - name: Bootstrap (full history, first model, first forecast)
         if: steps.pick.outputs.job == 'bootstrap'
-        run: |
-          python -m aqi.ingest
-          python -m aqi.train
-          python -m aqi.flows daily
+        run: python -m aqi.flows bootstrap
 
       - name: Daily forecast
         if: steps.pick.outputs.job == 'daily' && steps.skip.outputs.skip != 'true'

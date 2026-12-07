@@ -1,0 +1,23 @@
+# docker compose run --rm pipeline bootstrap   # once: history, first model, first forecast
+# docker compose up -d                         # scheduler + app at http://localhost:8501
+x-common: &common
+  build: .
+  image: hanoi-aqi-mlops
+  volumes:
+    - ./docker-state/data:/app/data
+    - ./docker-state/mlruns:/app/mlruns
+    - ./docker-state/store:/app/store
+
+services:
+  pipeline:
+    <<: *common
+    command: ["serve"]
+    restart: unless-stopped
+
+  app:
+    <<: *common
+    entrypoint: ["streamlit", "run", "app/streamlit_app.py", "--server.address=0.0.0.0", "--server.headless=true"]
+    command: []
+    ports:
+      - "8501:8501"
+    restart: unless-stopped

@@ -1,0 +1,13 @@
+.venv
+.git
+.github
+.state
+.pytest_cache
+**/__pycache__
+*.egg-info
+data
+mlruns
+mlflow.db
+docker-state
+images
+tests

@@ -3,6 +3,7 @@
     python -m aqi.flows daily      # run the daily flow once
     python -m aqi.flows retrain    # run the weekly flow once
     python -m aqi.flows serve      # keep running and trigger both on schedule
+    python -m aqi.flows bootstrap  # first run on an empty store: full history, first model, first forecast
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from prefect import flow, get_run_logger, serve, task
 from prefect.schedules import Cron
 
 from aqi import config, monitor
-from aqi.ingest import RECENT_DAYS, QuotaExhausted, update_recent
+from aqi.ingest import RECENT_DAYS, QuotaExhausted, build_daily, update_recent
 from aqi.predict import Forecast, predict_for
 from aqi.train import TrainResult, train_model
 
@@ -51,6 +52,17 @@ def forecast(run_date: date) -> Forecast:
     return fc
 
 
+@task(retries=2, retry_delay_seconds=600, retry_condition_fn=_retry_unless_quota)
+def backfill() -> int:
+    """Download the full history once. Later runs only re-fetch recent days."""
+    logger = get_run_logger()
+    daily = build_daily(date.fromisoformat(config.HISTORY_START), config.today() - timedelta(days=1))
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    daily.to_parquet(config.RAW_PATH)
+    logger.info("Saved %d days (%s → %s)", len(daily), daily.index.min().date(), daily.index.max().date())
+    return len(daily)
+
+
 @task
 def check_forecasts() -> monitor.Health:
     """Score every saved forecast whose day has passed; warn if the model trails the baseline."""
@@ -81,6 +93,16 @@ def daily_forecast(run_date: str | None = None) -> Forecast:
     return fc
 
 
+@flow(name="bootstrap", log_prints=True)
+def bootstrap() -> Forecast:
+    """Set up an empty store: full history, first registered model, first forecast."""
+    backfill()
+    retrain()
+    fc = forecast(config.today() - timedelta(days=1))
+    check_forecasts()
+    return fc
+
+
 @flow(name="weekly-retrain", log_prints=True)
 def weekly_retrain() -> TrainResult:
     """Refresh data, retrain, and register the new model only if it passes the quality gate."""
@@ -91,7 +113,7 @@ def weekly_retrain() -> TrainResult:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["daily", "retrain", "serve"])
+    parser.add_argument("command", choices=["daily", "retrain", "serve", "bootstrap"])
     parser.add_argument("--run-date", help="daily only: last complete day (default: yesterday)")
     args = parser.parse_args()
 
@@ -99,6 +121,8 @@ def main() -> None:
         daily_forecast(args.run_date)
     elif args.command == "retrain":
         weekly_retrain()
+    elif args.command == "bootstrap":
+        bootstrap()
     else:
         serve(
             # 07:00 in Hanoi, so the forecast is ready for the morning. If yesterday's data is
