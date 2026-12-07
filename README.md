@@ -14,14 +14,14 @@
   <img src="images/ui_overview.jpg" alt="The Streamlit app: tomorrow's PM2.5 forecast for Hanoi" width="900">
 </p>
 
-Every morning at 07:00 (Hanoi time) this project downloads yesterday's air-quality and weather data, forecasts tomorrow's average PM2.5 for Hanoi, and saves the forecast.
+While its scheduler runs (`make serve`), every morning at 07:00 (Hanoi time) this project downloads yesterday's air-quality and weather data, forecasts tomorrow's average PM2.5 for Hanoi, and saves the forecast.
 Every Monday it retrains the model and only replaces the one in production if the new model is measurably better.
 A Streamlit app shows the forecast, the data, and how the model and the pipeline behave.
 
 ## Highlights
 
 - **End-to-end pipeline, not just a notebook:** ingestion → features → training → registry → scheduled batch prediction → app.
-- **Honest evaluation:** time-based split, a "tomorrow = today" baseline that the model must beat, and a unit test that proves no feature leaks the future.
+- **Honest evaluation:** time-based split, a "tomorrow = today" baseline that the model must beat, and a unit test that checks no feature leaks the future.
 - **Safe retraining:** a quality gate registers a new model in MLflow only if it beats both the baseline and the current model on the same test window. A rejected run keeps its reason as an MLflow tag.
 - **Production habits:** Prefect schedules in Hanoi time, idempotent upserts, retries that skip an exhausted API quota, and runs that fail loudly when data is incomplete.
 - **Explainable to non-experts:** an app where anyone can try a forecast for any past day, see which inputs mattered, and play "beat the model".
