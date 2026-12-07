@@ -14,6 +14,7 @@ import pandas as pd
 
 from aqi import config
 from aqi.features import feature_columns, make_features, missing_inputs
+from aqi.train import model_input
 
 
 @dataclass
@@ -70,7 +71,8 @@ def predict_for(run_date: date, daily: pd.DataFrame | None = None,
     row = build_input(daily, run_date)
 
     model_uri = f"models:/{config.MODEL_NAME}/{resolve_version(model_version)}"
-    pred = float(mlflow.pyfunc.load_model(model_uri).predict(row)[0])
+    model = mlflow.pyfunc.load_model(model_uri)
+    pred = float(model.predict(model_input(model, row))[0])
 
     target_date = run_date + timedelta(days=1)
     category = us_aqi_category(pred)

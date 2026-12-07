@@ -12,7 +12,8 @@ import pandas as pd  # noqa: E402
 
 from aqi import config  # noqa: E402
 from aqi.features import TARGET, feature_columns, make_features  # noqa: E402
-from aqi.train import time_split  # noqa: E402
+from aqi.predict import resolve_version  # noqa: E402
+from aqi.train import evaluation_model_uri, model_input, time_split  # noqa: E402
 
 
 def test_window(model_uri: str | None = None, valid_days: int = 180,
@@ -21,10 +22,11 @@ def test_window(model_uri: str | None = None, valid_days: int = 180,
     feats = make_features(pd.read_parquet(config.RAW_PATH))
     _, _, test = time_split(feats, valid_days, test_days)
     mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
-    model = mlflow.pyfunc.load_model(model_uri or f"models:/{config.MODEL_NAME}/latest")
+    # Score the production version's holdout model: the refit has already seen this window.
+    model = mlflow.pyfunc.load_model(model_uri or evaluation_model_uri(resolve_version("latest")))
     return pd.DataFrame({
         "actual": test[TARGET].to_numpy(),
-        "model": model.predict(test[feature_columns(feats)]),
+        "model": model.predict(model_input(model, test[feature_columns(feats)])),
         "baseline": test["pm25_today"].to_numpy(),
     }, index=test.index + pd.Timedelta(days=1)).rename_axis("target_date")
 

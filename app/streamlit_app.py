@@ -25,7 +25,7 @@ import ui_style as ui
 from aqi import config
 from aqi.features import TARGET, feature_columns, make_features
 from aqi.predict import build_input, us_aqi_category
-from aqi.train import time_split
+from aqi.train import evaluation_model_uri, model_input, time_split
 
 st.set_page_config(page_title="Hanoi PM2.5 · MLOps", page_icon=":material/air:", layout="wide")
 st.markdown(ui.PAGE_CSS + ui.PLAY_CSS + ui.NAV_CSS, unsafe_allow_html=True)
@@ -90,6 +90,7 @@ def registry() -> pd.DataFrame:
             "valid_mae": m.get("valid_mae"),
             "train_end": p.get("train_end"),
             "test_end": p.get("test_end"),
+            "refit_end": p.get("refit_end"),
             "gate_reason": t.get("gate_reason", "(registered before the quality gate existed)"),
             "run_id": v.run_id,
         })
@@ -114,8 +115,16 @@ def gate_history() -> pd.DataFrame:
 
 @st.cache_resource
 def load_model(version: int):
+    """The registered model: what production forecasts with (a refit on all data, for newer versions)."""
     mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
     return mlflow.pyfunc.load_model(f"models:/{config.MODEL_NAME}/{version}")
+
+
+@st.cache_resource
+def load_eval_model(version: int):
+    """The version's holdout model, which never saw the test window. Used for every evaluation."""
+    mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
+    return mlflow.pyfunc.load_model(evaluation_model_uri(version))
 
 
 @st.cache_data
@@ -123,7 +132,8 @@ def test_frame(version: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """(features of the current test window, actual/model/baseline per forecast day)."""
     feats = make_features(load_daily())
     _, _, test = time_split(feats, 180, 180)
-    pred = load_model(version).predict(test[feature_columns(feats)])
+    model = load_eval_model(version)
+    pred = model.predict(model_input(model, test[feature_columns(feats)]))
     curves = pd.DataFrame({"Thực tế": test[TARGET].to_numpy(), "Model": pred,
                            "Baseline (mai = hôm nay)": test["pm25_today"].to_numpy()},
                           index=test.index + pd.Timedelta(days=1))
@@ -134,8 +144,8 @@ def test_frame(version: int) -> tuple[pd.DataFrame, pd.DataFrame]:
 def permutation_importance(version: int, repeats: int = 5) -> pd.DataFrame:
     """How much test MAE rises when one feature is shuffled. Bigger = the model relies on it more."""
     test, _ = test_frame(version)
-    cols = [c for c in test.columns if c != TARGET]
-    model = load_model(version)
+    model = load_eval_model(version)
+    cols = list(model_input(model, test.drop(columns=TARGET)).columns)
     base = mean_absolute_error(test[TARGET], model.predict(test[cols]))
     rng = np.random.default_rng(0)
     rows = []
@@ -289,7 +299,8 @@ if not hist.empty:
     base_row = daily["pm25_mean"].get(pd.Timestamp(hero_target) - pd.Timedelta(days=1))
 else:  # no production forecast yet: compute one in memory for the last complete day
     run_d = min(daily.index.max().date(), yesterday)
-    hero_pm = float(load_model(latest_version).predict(build_input(daily, run_d))[0])
+    prod_model = load_model(latest_version)
+    hero_pm = float(prod_model.predict(model_input(prod_model, build_input(daily, run_d)))[0])
     hero_target, hero_model = run_d + timedelta(days=1), f"Model v{latest_version} · tính trực tiếp"
     base_row = daily["pm25_mean"].get(pd.Timestamp(run_d))
 cat = us_aqi_category(hero_pm)
@@ -308,7 +319,7 @@ with st.sidebar:
 main = st.container()
 version = st.session_state.get("version_sel", latest_version)
 
-model = load_model(version)
+model = load_eval_model(version)
 row_v = reg.set_index("version").loc[version]
 prod = reg.set_index("version").loc[latest_version]
 
@@ -466,8 +477,8 @@ with main:
 
     def forecast_tab() -> None:
         section("Thử dự báo cho một ngày bất kỳ",
-                "Chọn ngày t, model sẽ dự báo PM2.5 của ngày t+1. Trang này không lưu kết quả, nên không ảnh "
-                "hưởng đến lịch sử của production.")
+                "Chọn ngày t, model sẽ dự báo PM2.5 của ngày t+1. Trang này dùng bản đánh giá của model (chỉ train "
+                "trên dữ liệu cũ) để phép thử công bằng, và không lưu kết quả.")
         first_ok = daily.index.min().date() + timedelta(days=14)
         last_ok = min(daily.index.max().date(), yesterday)
         run_date = st.date_input("Ngày t", value=last_ok, min_value=first_ok, max_value=last_ok, format="DD/MM/YYYY")
@@ -477,7 +488,7 @@ with main:
         except ValueError as err:
             st.error(str(err))
             return
-        pred = float(model.predict(x_row)[0])
+        pred = float(model.predict(model_input(model, x_row))[0])
         target = run_date + timedelta(days=1)
         actual = daily["pm25_mean"].get(pd.Timestamp(target))
         baseline = float(x_row["pm25_today"].iloc[0])
@@ -501,7 +512,8 @@ with main:
                        f"học giai đoạn này nên kết quả đẹp hơn thực tế. Muốn thử công bằng, hãy chọn ngày sau "
                        f"{train_end:%d/%m/%Y}.", icon=":material/warning:")
         else:
-            st.success(f"Model v{version} chưa từng thấy ngày này khi train, nên đây là phép thử công bằng.",
+            st.success(f"Model v{version} (bản đánh giá, train đến {train_end:%d/%m/%Y}) chưa từng thấy ngày này, "
+                       "nên đây là phép thử công bằng.",
                        icon=":material/verified:")
 
         c1, c2 = st.columns([3, 2])
@@ -560,7 +572,8 @@ with main:
         t = test.index[int(rng.integers(len(test)))]
         actual = float(test.at[t, TARGET])
         base = float(test.at[t, "pm25_today"])
-        pred = float(load_model(latest_version).predict(test.loc[[t], cols])[0])
+        eval_model = load_eval_model(latest_version)
+        pred = float(eval_model.predict(model_input(eval_model, test.loc[[t], cols]))[0])
         tomorrow = t + pd.Timedelta(days=1)
 
         st.markdown(ui.xp_html(ss.xp, ss.streak, ss.rounds, ss.wins), unsafe_allow_html=True)
@@ -645,14 +658,16 @@ with main:
                      format_func=lambda v: f"v{v}" + ("  ·  production" if v == latest_version else ""),
                      help="Production luôn dùng version mới nhất. Chọn version cũ để so sánh.")
         section("MLflow registry",
-                "Mỗi version đã qua quality gate. Model mới phải thắng model đang dùng trên cùng một tập test.")
+                "Mỗi version đã qua quality gate trên cùng một tập test. Qua gate rồi, model được train lại trên toàn "
+                "bộ dữ liệu (cột Refit đến) để production luôn biết những tuần gần nhất.")
         show = reg.assign(
             created=reg["created"].dt.strftime("%Y-%m-%d %H:%M"),
             test_mae=reg["test_mae"].round(2), baseline_mae=reg["baseline_mae"].round(2),
             valid_mae=reg["valid_mae"].round(2),
         ).rename(columns={"version": "Version", "created": "Tạo lúc", "test_mae": "Test MAE",
                           "baseline_mae": "Baseline MAE", "valid_mae": "Valid MAE",
-                          "train_end": "Train đến", "test_end": "Test đến", "gate_reason": "Lý do quality gate"})
+                          "train_end": "Train đến", "test_end": "Test đến",
+                          "refit_end": "Refit đến", "gate_reason": "Lý do quality gate"})
         st.dataframe(show.drop(columns="run_id"), width="stretch", hide_index=True)
         with st.expander("Mọi lần train, kể cả lần bị gate từ chối", icon=":material/rule:"):
             st.dataframe(gate_history(), width="stretch", hide_index=True)

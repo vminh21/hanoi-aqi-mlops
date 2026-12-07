@@ -51,7 +51,7 @@ The goal is less about the best possible model and more about the lifecycle arou
 
 1. Update the data the same way.
 2. Train a new model, log the run to MLflow, and score it on the latest 180 days.
-3. Register it as a new version of `hanoi-pm25` only if it passes the quality gate. Otherwise keep the current model.
+3. If it passes the quality gate, refit the same model on **all** days up to yesterday and register that as a new version of `hanoi-pm25`. Otherwise keep the current model.
 
 ```mermaid
 flowchart LR
@@ -101,7 +101,7 @@ flowchart LR
 | Validation | **11.16** | 14.36 | 22% |
 | Test | **10.92** | 11.67 | 6% |
 
-<sub>As of 2026-12-08. Trained on data from 2022-08-05 to 2026-12-07 (registered model `hanoi-pm25` v3, MLflow run `e7f1b459`). Every `make train` refreshes these numbers.</sub>
+<sub>As of 2026-12-08, MLflow run `c68c48cf`. Scores come from the holdout model (trained up to 2025-12-11), so the test window is unseen. The registered production model `hanoi-pm25` v4 is the same recipe refit on every day up to 2026-12-06. Every `make train` refreshes these numbers.</sub>
 
 The model beats the baseline on both splits, but only narrowly on test.
 The chart shows that it still lags sudden spikes, much as the baseline does, likely because today's data carries little signal about tomorrow's jump.
@@ -210,12 +210,16 @@ Generated files (`data/`, `mlflow.db`, `mlruns/`) are git-ignored.
 - **No leakage by construction.** Each feature for day *t* uses only day *t* or earlier. A unit test changes the target day's value and checks that no feature changes.
 - **Calendar-aware lags.** The daily table is reindexed to a full calendar before any shift. A missing day therefore becomes a gap; it never silently turns `lag_1` into "two days ago".
 - **Archive first.** The weather archive reaches yesterday, so the daily job does not depend on the forecast API, which has its own daily quota.
-- **Quality gate before registering.** A retrained model is registered only if it beats the baseline *and* is strictly better than the current registered model, scored on the same latest test window. Otherwise the current model stays in production and the reason is logged as an MLflow tag.
+- **Evaluate on a holdout, then refit for production.** Each run first trains a *holdout model* that never sees the last 360 days and scores it there. If the gate passes, the same recipe is refit on every labelled day and that refit is registered, so production knows the latest weeks. The holdout model stays logged with the run (`holdout_model_uri` tag), and every later comparison, chart and what-if in the app uses it, never the refit.
+- **Quality gate before registering.** A candidate must beat the baseline on the latest test window. It is then compared with the current version's holdout model on the same window:
+  - **same recipe** (same hyperparameters and features, i.e. the weekly retrain): it may be at most 0.3 µg/m³ worse, so the model is refreshed every week instead of being kept stale by a near coin-flip comparison;
+  - **new recipe** (new features or tuning): it must be strictly better.
+  The decision and the rule used are logged as the MLflow tag `gate_reason`.
 - **Incremental, idempotent updates.** The daily flow re-fetches only the last 30 days (recent CAMS values can be revised) and upserts them, so running it twice changes nothing. A full history download happens only once.
 - **Hanoi time everywhere.** "Today" is computed in `Asia/Ho_Chi_Minh` instead of the machine's clock, and the schedules use the same timezone, so the job behaves the same on a laptop, in Docker, or in UTC-based CI.
 - **Retries that know when to stop.** HTTP calls retry rate limits and timeouts. Prefect retries the update task twice, 10 minutes apart, after a longer outage or when yesterday's data is not fully published yet. An exhausted daily API quota is never retried.
 - **No silent gaps.** A forecast needs yesterday's PM2.5 *and* weather. If either is missing, the run fails loudly instead of letting the model impute it.
-- **Reference data saved at training time.** Each run logs its training features to MLflow (`reference.parquet`). Only a registered model refreshes the local copy, so drift monitoring always compares against the model in production.
+- **Reference data saved at training time.** A registered run logs the data its production model was fit on (`reference.parquet`) and refreshes the local copy, so drift monitoring always compares against the model in production.
 
 ## Tech stack
 
@@ -239,7 +243,7 @@ Each step follows one module of the MLOps Zoomcamp.
 - [ ] **Deployment:** a Docker image for the batch job, plus an optional FastAPI `/forecast` endpoint
 - [ ] **Monitoring:** an Evidently drift report against the reference data, forecast-vs-actual MAE once each day is observed, metrics stored in Postgres, a Grafana dashboard, and automatic retraining when a threshold is crossed
 - [ ] **Best practices:** ruff with pre-commit, an integration test, GitHub Actions CI, and Terraform for cloud storage
-- [ ] **Fresher production model:** once the gate passes, refit on all data, since today the train set stops ~360 days before the newest day
+- [x] **Fresher production model:** once the gate passes, refit on all data, so production is at most a week old
 - [ ] **Stretch:** OpenAQ station data, multiple districts, and weather-forecast features for *t+1*
 
 ## Acknowledgements
