@@ -1,0 +1,2 @@
+# For Streamlit Community Cloud: installs this package with the app extras.
+-e .[app]

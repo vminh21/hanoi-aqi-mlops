@@ -74,6 +74,11 @@ jobs:
         if: steps.pick.outputs.job == 'daily' && steps.skip.outputs.skip != 'true'
         run: python -m aqi.flows daily
 
+      - name: Refresh the 3D map grid (best effort)
+        if: steps.pick.outputs.job == 'daily' && steps.skip.outputs.skip != 'true'
+        continue-on-error: true
+        run: python -m aqi.grid
+
       - name: Weekly retrain
         if: steps.pick.outputs.job == 'retrain'
         run: python -m aqi.flows retrain

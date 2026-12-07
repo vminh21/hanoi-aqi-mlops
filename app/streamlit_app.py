@@ -4,6 +4,9 @@
 
 Page loads only read local files (data/, mlflow.db). Open-Meteo is called only
 when you press a button in the "Pipeline" tab.
+
+Without local data (the hosted demo), the app reads the state that the GitHub
+Actions pipeline publishes on the `state` branch instead; see demo_state.py.
 """
 from __future__ import annotations
 
@@ -21,14 +24,35 @@ import pydeck as pdk
 import streamlit as st
 from sklearn.metrics import mean_absolute_error
 
+import demo_state
 import ui_style as ui
-from aqi import config, monitor
-from aqi.features import TARGET, feature_columns, make_features
-from aqi.predict import build_input, us_aqi_category
-from aqi.train import evaluation_model_uri, model_input, time_split
+
+DEMO = demo_state.enable_if_needed()  # before importing aqi: it may set AQI_HOME
+
+from aqi import config, monitor  # noqa: E402
+from aqi.features import TARGET, feature_columns, make_features  # noqa: E402
+from aqi.predict import build_input, us_aqi_category  # noqa: E402
+from aqi.train import evaluation_model_uri, model_input, time_split  # noqa: E402
 
 st.set_page_config(page_title="Hanoi PM2.5 · MLOps", page_icon=":material/air:", layout="wide")
 st.markdown(ui.PAGE_CSS + ui.PLAY_CSS + ui.NAV_CSS, unsafe_allow_html=True)
+
+
+@st.cache_resource(ttl=3600, show_spinner="Đang tải dữ liệu mới nhất mà pipeline đã chạy trên GitHub…")
+def sync_demo_state() -> pd.Timestamp:
+    """Refresh the published pipeline state at most once an hour."""
+    demo_state.download_state(config.HOME)
+    st.cache_data.clear()
+    return pd.Timestamp.now(tz=config.TIMEZONE)
+
+
+if DEMO:
+    try:
+        synced_at = sync_demo_state()
+    except Exception as err:  # network or the state branch is missing
+        st.error(f"Không tải được dữ liệu của pipeline ({type(err).__name__}). Thử tải lại trang sau.",
+                 icon=":material/cloud_off:")
+        st.stop()
 
 GRID_PATH = config.DATA_DIR / "grid.parquet"  # written by `make grid`, never fetched on page load
 
@@ -754,7 +778,23 @@ with main:
 
     # ---------------------------------------------------------------- pipeline
 
-    if page == "pipeline":
+    if page == "pipeline" and DEMO:
+        section("Pipeline chạy trên GitHub Actions",
+                "Đây là bản demo. Pipeline không chạy trong app mà chạy theo lịch trên GitHub Actions, rồi lưu dữ "
+                "liệu, dự báo và MLflow registry vào nhánh state. App đọc lại nhánh đó mỗi giờ.")
+        st.markdown(dedent(f"""
+        | Lúc (giờ Hà Nội) | Việc |
+        |---|---|
+        | 07:00 mỗi ngày | Flow daily-forecast: cập nhật → dự báo → theo dõi |
+        | 09:00 mỗi ngày | Chạy lại nếu lần 07:00 chưa ra dự báo |
+        | 06:00 thứ Hai | Flow weekly-retrain: cập nhật → train → gate → refit |
+
+        Lần tải dữ liệu gần nhất: **{synced_at:%H:%M %d/%m/%Y}**.
+        [Xem các lần chạy](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/pipeline.yml) ·
+        [Xem nhánh state](https://github.com/vminh21/hanoi-aqi-mlops/tree/state)
+        """))
+
+    if page == "pipeline" and not DEMO:
         section("Chạy pipeline thật",
                 "Các nút này chạy đúng những lệnh mà Prefect chạy theo lịch. Chúng gọi API Open-Meteo miễn phí, "
                 "vốn có giới hạn số request mỗi ngày, nên đừng bấm liên tục.")
