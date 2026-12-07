@@ -3,6 +3,7 @@
 **A daily next-day PM2.5 forecast for Hanoi, with a production-style ML pipeline around the model.**
 
 [![CI](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/ci.yml)
+[![Pipeline](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/pipeline.yml/badge.svg)](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/pipeline.yml)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![MLflow](https://img.shields.io/badge/MLflow-tracking%20%2B%20registry-0194E2?logo=mlflow&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-HistGradientBoosting-F7931E?logo=scikitlearn&logoColor=white)
@@ -15,8 +16,8 @@
   <img src="images/ui_overview.jpg" alt="The Streamlit app: tomorrow's PM2.5 forecast for Hanoi" width="900">
 </p>
 
-While its scheduler runs (`make serve`), every morning at 07:00 (Hanoi time) this project downloads yesterday's air-quality and weather data, forecasts tomorrow's average PM2.5 for Hanoi, and saves the forecast.
-Every Monday it retrains the model and only replaces the one in production if the new model is measurably better.
+Every morning a scheduled GitHub Actions workflow downloads yesterday's air-quality and weather data plus tomorrow's weather forecast, predicts today's average PM2.5 for Hanoi, saves the forecast, and checks past forecasts against what actually happened.
+Every Monday it retrains the model, and the new one goes to production only if it passes a quality gate.
 A Streamlit app shows the forecast, the data, and how the model and the pipeline behave.
 
 ## Highlights
@@ -24,7 +25,8 @@ A Streamlit app shows the forecast, the data, and how the model and the pipeline
 - **End-to-end pipeline, not just a notebook:** ingestion → features → training → registry → scheduled batch prediction → app.
 - **Honest evaluation:** time-based split, a "tomorrow = today" baseline that the model must beat, and a unit test that checks no feature leaks the future.
 - **Safe retraining:** a quality gate registers a new model in MLflow only if it beats both the baseline and the current model on the same test window. A rejected run keeps its reason as an MLflow tag.
-- **Production habits:** Prefect schedules in Hanoi time, idempotent upserts, retries that skip an exhausted API quota, and runs that fail loudly when data is incomplete.
+- **Runs by itself:** GitHub Actions runs the Prefect flows on schedule and keeps the data and MLflow store on a `state` branch; a hosted Streamlit demo reads it.
+- **Production habits:** Prefect flows in Hanoi time, idempotent upserts, retries that skip an exhausted API quota, and runs that fail loudly when data is incomplete.
 - **Explainable to non-experts:** an app where anyone can try a forecast for any past day, see which inputs mattered, and play "beat the model".
 
 ## Contents
