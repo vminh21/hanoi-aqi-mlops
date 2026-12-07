@@ -87,7 +87,7 @@ flowchart LR
 | | |
 |---|---|
 | **Target** | Mean PM2.5 (µg/m³) of day *t+1*, mapped to a [US EPA AQI category](https://www.airnow.gov/aqi/aqi-basics/) |
-| **Features** | Only data known at the end of day *t*: today's PM2.5 mean and max, lags (1, 2, 3, 7 days), rolling means (3, 7, 14 days), daily weather (temperature, humidity, rain, wind speed and direction), and the season and weekday of *t+1* |
+| **Features** | Only data known at the end of day *t*: today's PM2.5 mean and max, lags (1, 2, 3, 7 days), rolling means (3, 7, 14 days), daily weather (temperature, humidity, rain, wind speed and direction), the **weather forecast for *t+1*** issued a day ahead (temperature, humidity, rain, max wind), and the season and weekday of *t+1* |
 | **Model** | `HistGradientBoostingRegressor` (scikit-learn) |
 | **Validation** | Time-based split: the last 180 days are the test set and the 180 days before them are validation. Nothing is shuffled. |
 | **Baseline** | "Tomorrow = today". PM2.5 is highly persistent, so a model has to beat this to be worth deploying. |
@@ -99,14 +99,15 @@ flowchart LR
 
 | Split | Model MAE (µg/m³) | Baseline MAE | MAE reduction |
 |---|---|---|---|
-| Validation | **11.16** | 14.36 | 22% |
-| Test | **10.92** | 11.67 | 6% |
+| Validation | **10.26** | 14.36 | 29% |
+| Test | **8.76** | 11.67 | 25% |
 
-<sub>As of 2026-12-08, MLflow run `c68c48cf`. Scores come from the holdout model (trained up to 2025-12-11), so the test window is unseen. The registered production model `hanoi-pm25` v4 is the same recipe refit on every day up to 2026-12-06. Every `make train` refreshes these numbers.</sub>
+<sub>As of 2026-12-08, MLflow run `fe7f419e`. Scores come from the holdout model (trained up to 2025-12-11), so the test window is unseen. The registered production model `hanoi-pm25` v5 is the same recipe refit on every day up to 2026-12-06. Every `make train` refreshes these numbers.</sub>
 
-The model beats the baseline on both splits, but only narrowly on test.
-The chart shows that it still lags sudden spikes, much as the baseline does, likely because today's data carries little signal about tomorrow's jump.
-Adding the weather *forecast* for day *t+1* as a feature is the most promising next step.
+**What moved the needle:** adding the weather *forecast* for day *t+1*. Without it (v3/v4) the test MAE was 10.92, only 6% better than the baseline, because today's data says little about a front arriving tomorrow. With it, test MAE dropped to 8.76.
+Permutation importance confirms why: tomorrow's forecast maximum wind is the second most important feature, after today's PM2.5 peak, since wind is what disperses pollution.
+The forecast values come from the Open-Meteo Previous Runs API, i.e. what the weather model predicted about 24 hours in advance, so the model only uses information that was really available at 07:00. They correlate 0.77 with the weather that actually happened (not 1.0).
+The chart shows the model still under-shoots the sharpest spikes.
 
 ## Data
 
@@ -114,8 +115,9 @@ Adding the weather *forecast* for day *t+1* as a feature is the most promising n
 |---|---|---|
 | [Open-Meteo Air Quality API](https://open-meteo.com/en/docs/air-quality-api) | Hourly PM2.5 | 2022-08-04 → now |
 | [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api) | Daily temperature, humidity, precipitation, wind | Up to yesterday |
+| [Open-Meteo Previous Runs API](https://open-meteo.com/en/docs/previous-runs-api) | Hourly weather forecast issued ~24 h ahead, aggregated per day | 2024-01-19 → tomorrow (earlier rows are left empty; the model handles missing values) |
 
-Both APIs are free and need no API key. A day is kept only if at least 18 of its 24 hourly PM2.5 values are present.
+All three APIs are free and need no API key. A day is kept only if at least 18 of its 24 hourly PM2.5 values are present.
 
 > **Caveat:** the PM2.5 values are *modelled* by [CAMS](https://atmosphere.copernicus.eu/) (Copernicus Atmosphere Monitoring Service) on a ~0.4° global grid, not measured by ground stations.
 > They follow day-to-day weather-driven swings but smooth out local peaks.
@@ -219,7 +221,8 @@ Generated files (`data/`, `mlflow.db`, `mlruns/`) are git-ignored.
 - **Incremental, idempotent updates.** The daily flow re-fetches only the last 30 days (recent CAMS values can be revised) and upserts them, so running it twice changes nothing. A full history download happens only once.
 - **Hanoi time everywhere.** "Today" is computed in `Asia/Ho_Chi_Minh` instead of the machine's clock, and the schedules use the same timezone, so the job behaves the same on a laptop, in Docker, or in UTC-based CI.
 - **Retries that know when to stop.** HTTP calls retry rate limits and timeouts. Prefect retries the update task twice, 10 minutes apart, after a longer outage or when yesterday's data is not fully published yet. An exhausted daily API quota is never retried.
-- **No silent gaps.** A forecast needs yesterday's PM2.5 *and* weather. If either is missing, the run fails loudly instead of letting the model impute it.
+- **No silent gaps.** A forecast needs yesterday's PM2.5 *and* weather. If either is missing, the run fails loudly instead of letting the model impute it. The next-day weather forecast is the one exception: it is optional, and a missing value is passed to the model as missing.
+- **Same forecast series for training and serving.** Training uses forecasts issued ~24 h ahead, and the daily run reads the very same series for today instead of the fresher same-morning forecast, so the model is never fed inputs that are more accurate than the ones it learned from.
 - **Reference data saved at training time.** A registered run logs the data its production model was fit on (`reference.parquet`) and refreshes the local copy, so drift monitoring always compares against the model in production.
 
 ## Tech stack
@@ -245,7 +248,8 @@ Each step follows one module of the MLOps Zoomcamp.
 - [ ] **Monitoring:** an Evidently drift report against the reference data, forecast-vs-actual MAE once each day is observed, metrics stored in Postgres, a Grafana dashboard, and automatic retraining when a threshold is crossed
 - [ ] **Best practices:** ruff with pre-commit, an integration test, GitHub Actions CI, and Terraform for cloud storage
 - [x] **Fresher production model:** once the gate passes, refit on all data, so production is at most a week old
-- [ ] **Stretch:** OpenAQ station data, multiple districts, and weather-forecast features for *t+1*
+- [x] **Weather-forecast features for *t+1*:** test MAE 10.92 → 8.76
+- [ ] **Stretch:** OpenAQ station data and multiple districts
 
 ## Acknowledgements
 

@@ -56,3 +56,16 @@ def test_missing_inputs_flags_null_weather_and_missing_days():
     daily.loc["2024-01-10", "precipitation_sum"] = np.nan
     assert missing_inputs(daily, pd.Timestamp("2024-01-10")) == ["precipitation_sum"]
     assert len(missing_inputs(daily, pd.Timestamp("2030-01-01"))) == 6
+
+
+def test_forecast_features_are_optional():
+    from aqi.features import FORECAST_COLS, make_features
+
+    idx = pd.date_range("2024-01-01", periods=20, freq="D")
+    daily = pd.DataFrame({c: 1.0 for c in ["pm25_mean", "pm25_max", "temperature_2m_mean",
+                                          "relative_humidity_2m_mean", "precipitation_sum",
+                                          "wind_speed_10m_max", "wind_direction_10m_dominant"]}, index=idx)
+    feats = make_features(daily)  # an old table without forecast columns still works
+    assert all(feats[c].isna().all() for c in FORECAST_COLS)
+    with_fc = make_features(daily.assign(**{c: 2.0 for c in FORECAST_COLS}))
+    assert (with_fc["fc_rain_change"] == 1.0).all()

@@ -63,6 +63,12 @@ FEATURE_INFO = {
     "doy_sin": "Mùa trong năm của ngày t+1 (sin)",
     "doy_cos": "Mùa trong năm của ngày t+1 (cos)",
     "dow_tomorrow": "Thứ trong tuần của ngày t+1 (0 = thứ Hai)",
+    "fc_temp_next": "Dự báo nhiệt độ ngày t+1 (°C)",
+    "fc_rh_next": "Dự báo độ ẩm ngày t+1 (%)",
+    "fc_precip_next": "Dự báo lượng mưa ngày t+1 (mm)",
+    "fc_wind_next": "Dự báo gió mạnh nhất ngày t+1 (km/h)",
+    "fc_rain_change": "Mưa ngày t+1 (dự báo) trừ mưa hôm nay",
+    "fc_wind_change": "Gió ngày t+1 (dự báo) trừ gió hôm nay",
 }
 
 
@@ -640,7 +646,7 @@ with main:
                             f"Baseline {base:.1f}</div></div>", unsafe_allow_html=True)
                 st.write("")
                 st.markdown(ui.buddy_html(face[0], face[1],
-                                          "Model nhìn cả 18 feature, không chỉ PM2.5. Xem tab Model để biết nó dựa vào "
+                                          "Model nhìn cả PM2.5 lẫn thời tiết, kể cả dự báo gió và mưa ngày mai. Xem tab Model để biết nó dựa vào "
                                           "đâu nhiều nhất.", size=90), unsafe_allow_html=True)
                 if st.button("TIẾP TỤC", type="primary", width="stretch", key=f"next_{ss.round_id}"):
                     ss.round_id += 1

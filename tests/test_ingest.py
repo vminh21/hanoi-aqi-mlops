@@ -47,3 +47,20 @@ def test_update_recent_saves_data_but_flags_incomplete_yesterday(tmp_path, monke
         ingest.update_recent(days=2)
     saved = pd.read_parquet(config.RAW_PATH)
     assert saved["pm25_mean"].tolist() == [1.0, 20.0, 30.0]
+
+
+def test_next_day_forecast_lands_on_the_previous_row_and_needs_full_days():
+    from aqi.ingest import NEXT_DAY_FORECAST, next_day_forecast_from_hourly
+
+    times = pd.date_range("2024-03-02", periods=48, freq="h")  # valid days Mar 2 and Mar 3
+    hourly = pd.DataFrame({"time": times.strftime("%Y-%m-%dT%H:%M")})
+    for var in NEXT_DAY_FORECAST:
+        hourly[var] = 1.0
+    hourly.loc[30, "precipitation_previous_day1"] = None  # Mar 3 is missing one hour of rain
+
+    out = next_day_forecast_from_hourly(hourly)
+    # Row t holds the forecast valid on t+1.
+    assert list(out.index) == list(pd.to_datetime(["2024-03-01", "2024-03-02"]))
+    assert out.loc["2024-03-01", "fc_precip_next"] == 24.0  # summed over the day
+    assert out.loc["2024-03-01", "fc_temp_next"] == 1.0     # averaged
+    assert pd.isna(out.loc["2024-03-02", "fc_precip_next"])  # partial day is not aggregated

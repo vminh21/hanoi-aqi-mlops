@@ -14,6 +14,8 @@ REQUIRED_DAILY = ["pm25_mean", "temperature_2m_mean", "relative_humidity_2m_mean
                   "precipitation_sum", "wind_speed_10m_max", "wind_direction_10m_dominant"]
 ROLLING = [3, 7, 14]
 TARGET = "target_pm25_next_day"
+# Optional next-day weather forecast columns written by ingest (row t holds the forecast for t+1).
+FORECAST_COLS = ["fc_temp_next", "fc_rh_next", "fc_precip_next", "fc_wind_next"]
 
 
 def make_features(daily: pd.DataFrame) -> pd.DataFrame:
@@ -33,6 +35,12 @@ def make_features(daily: pd.DataFrame) -> pd.DataFrame:
     rad = np.deg2rad(df["wind_direction_10m_dominant"])
     feats["wind_dir_sin"] = np.sin(rad)
     feats["wind_dir_cos"] = np.cos(rad)
+
+    # Weather forecast for t+1, issued before t+1 (see ingest.NEXT_DAY_FORECAST). NaN if unavailable.
+    for col in FORECAST_COLS:
+        feats[col] = df[col] if col in df else np.nan
+    feats["fc_rain_change"] = feats["fc_precip_next"] - feats["precipitation_sum"]
+    feats["fc_wind_change"] = feats["fc_wind_next"] - feats["wind_speed_10m_max"]
 
     # Calendar of the day being predicted (known in advance, no leakage).
     tomorrow = df.index + pd.Timedelta(days=1)

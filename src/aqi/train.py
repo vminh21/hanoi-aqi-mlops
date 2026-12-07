@@ -149,7 +149,8 @@ def train_model(daily: pd.DataFrame, params: dict | None = None,
     params = {**DEFAULT_PARAMS, **(params or {})}
     feats = make_features(daily)
     train, valid, test = time_split(feats, valid_days, test_days)
-    cols = feature_columns(feats)
+    # A feature with no values in the train split (e.g. forecasts on a table without them) cannot be learned.
+    cols = [c for c in feature_columns(feats) if train[c].notna().any()]
 
     mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
     mlflow.set_experiment(config.EXPERIMENT_NAME)
