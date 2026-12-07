@@ -33,10 +33,10 @@ def make_features(daily: pd.DataFrame) -> pd.DataFrame:
 
     # Calendar of the day being predicted (known in advance, no leakage).
     tomorrow = df.index + pd.Timedelta(days=1)
-    doy = tomorrow.dayofyear
+    doy = tomorrow.day_of_year
     feats["doy_sin"] = np.sin(2 * np.pi * doy / 365.25)
     feats["doy_cos"] = np.cos(2 * np.pi * doy / 365.25)
-    feats["dow_tomorrow"] = tomorrow.dayofweek
+    feats["dow_tomorrow"] = tomorrow.day_of_week
 
     feats[TARGET] = df["pm25_mean"].shift(-1)
     return feats

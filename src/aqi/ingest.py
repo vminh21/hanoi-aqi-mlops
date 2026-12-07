@@ -31,13 +31,20 @@ def _get(url: str, params: dict) -> dict:
         "longitude": config.LONGITUDE,
         "timezone": config.TIMEZONE,
     }
-    # Open-Meteo's free tier rate-limits bursts (HTTP 429); back off and retry.
-    for attempt in range(5):
-        resp = requests.get(url, params={**base, **params}, timeout=60)
-        if resp.status_code != 429:
-            break
-        if "Daily API request limit" in resp.text:
-            raise RuntimeError(f"Open-Meteo daily quota exhausted for {url}; retry tomorrow.")
+    # Retry transient failures: rate limits on bursts (HTTP 429) and network timeouts.
+    attempts = 5
+    for attempt in range(attempts):
+        last_try = attempt == attempts - 1
+        try:
+            resp = requests.get(url, params={**base, **params}, timeout=60)
+        except (requests.Timeout, requests.ConnectionError):
+            if last_try:
+                raise
+        else:
+            if resp.status_code != 429 or last_try:
+                break
+            if "Daily API request limit" in resp.text:
+                raise RuntimeError(f"Open-Meteo daily quota exhausted for {url}; retry tomorrow.")
         time.sleep(10 * 2**attempt)
     resp.raise_for_status()
     return resp.json()

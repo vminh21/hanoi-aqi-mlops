@@ -33,9 +33,14 @@ def main() -> None:
     args = parser.parse_args()
 
     run_date = date.fromisoformat(args.run_date)
+    if run_date >= date.today():
+        raise SystemExit(f"--run-date must be a completed day (before {date.today()}).")
     daily = build_daily(run_date - timedelta(days=LOOKBACK_DAYS), run_date)
     feats = make_features(daily)
-    row = feats.loc[[pd.Timestamp(run_date)], feature_columns(feats)]
+    run_ts = pd.Timestamp(run_date)
+    if run_ts not in feats.index or pd.isna(feats.at[run_ts, "pm25_today"]):
+        raise SystemExit(f"No complete PM2.5/weather data for {run_date} yet; pick an earlier --run-date.")
+    row = feats.loc[[run_ts], feature_columns(feats)]
 
     mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
     model_uri = f"models:/{config.MODEL_NAME}/{args.model_version}"
