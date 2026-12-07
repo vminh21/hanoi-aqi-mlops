@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 60
     env:
       MLFLOW_DISABLE_AGENT_HINT: "1"
+      # Fixed store path, so MLflow's absolute artifact paths also work in the hosted app.
+      AQI_HOME: /tmp/hanoi-aqi
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -59,7 +61,7 @@ jobs:
         if: steps.pick.outputs.job == 'daily'
         run: |
           today=$(TZ=Asia/Ho_Chi_Minh date +%F)
-          if [ -f "data/predictions/$today.parquet" ]; then
+          if [ -f "$AQI_HOME/data/predictions/$today.parquet" ]; then
             echo "Forecast for $today already saved; nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi

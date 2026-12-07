@@ -6,6 +6,10 @@
 #   scripts/state.sh save MSG  # commit the current state to the state branch and push it
 set -euo pipefail
 
+# Data and the MLflow store live in AQI_HOME (see src/aqi/config.py); defaults to the repo.
+HOME_DIR=${AQI_HOME:-.}
+mkdir -p "$HOME_DIR"
+
 BRANCH=state
 DIR=.state
 FILES=(data mlflow.db mlruns)
@@ -18,15 +22,15 @@ restore() {
   git fetch --depth 1 origin "$BRANCH"
   git worktree add --detach "$DIR" FETCH_HEAD
   for f in "${FILES[@]}"; do
-    [ -e "$DIR/$f" ] && cp -a "$DIR/$f" .
+    if [ -e "$DIR/$f" ]; then rm -rf "${HOME_DIR:?}/$f"; cp -a "$DIR/$f" "$HOME_DIR/"; fi
   done
   echo "Restored state from $(git -C "$DIR" log -1 --format='%h %s')"
 }
 
 save() {
   local msg=${1:-"Update pipeline state"}
-  if [ ! -f data/daily_raw.parquet ]; then
-    echo "No data/daily_raw.parquet; refusing to save an empty state." >&2
+  if [ ! -f "$HOME_DIR/data/daily_raw.parquet" ]; then
+    echo "No $HOME_DIR/data/daily_raw.parquet; refusing to save an empty state." >&2
     exit 1
   fi
   if [ ! -d "$DIR" ]; then  # first save (bootstrap): start an orphan branch with no code
@@ -36,7 +40,7 @@ save() {
   fi
   for f in "${FILES[@]}"; do
     rm -rf "${DIR:?}/$f"
-    [ -e "$f" ] && cp -a "$f" "$DIR/"
+    if [ -e "$HOME_DIR/$f" ]; then cp -a "$HOME_DIR/$f" "$DIR/"; fi
   done
   cat > "$DIR/README.md" <<'MD'
 # Pipeline state

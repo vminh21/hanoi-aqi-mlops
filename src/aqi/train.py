@@ -153,6 +153,9 @@ def train_model(daily: pd.DataFrame, params: dict | None = None,
     cols = [c for c in feature_columns(feats) if train[c].notna().any()]
 
     mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
+    if mlflow.get_experiment_by_name(config.EXPERIMENT_NAME) is None:
+        # Pin artifacts under AQI_HOME instead of the current directory.
+        mlflow.create_experiment(config.EXPERIMENT_NAME, artifact_location=config.ARTIFACT_ROOT.as_uri())
     mlflow.set_experiment(config.EXPERIMENT_NAME)
 
     with mlflow.start_run() as run:

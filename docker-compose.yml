@@ -4,9 +4,7 @@ x-common: &common
   build: .
   image: hanoi-aqi-mlops
   volumes:
-    - ./docker-state/data:/app/data
-    - ./docker-state/mlruns:/app/mlruns
-    - ./docker-state/store:/app/store
+    - ./docker-state:/app/state
 
 services:
   pipeline:

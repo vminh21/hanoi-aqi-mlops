@@ -16,9 +16,9 @@ COPY src ./src
 COPY app ./app
 COPY .streamlit ./.streamlit
 
-# State lives outside the image: mount data/, mlruns/ and the MLflow database.
-VOLUME ["/app/data", "/app/mlruns", "/app/store"]
-ENV MLFLOW_TRACKING_URI=sqlite:////app/store/mlflow.db
+# State (data, MLflow database and artifacts) lives outside the image, in one volume.
+ENV AQI_HOME=/app/state
+VOLUME ["/app/state"]
 
 ENTRYPOINT ["python", "-m", "aqi.flows"]
 CMD ["serve"]

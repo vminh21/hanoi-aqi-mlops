@@ -12,14 +12,18 @@ TIMEZONE = "Asia/Bangkok"  # UTC+7, same offset as Vietnam
 HISTORY_START = "2022-08-04"
 
 ROOT = Path(__file__).resolve().parents[2]
-DATA_DIR = ROOT / "data"
+# Where the data and the MLflow store live. Defaults to the repo. GitHub Actions and the hosted
+# app set the same fixed AQI_HOME, because MLflow records absolute artifact paths: with one path
+# everywhere, a store written by a CI runner can be read anywhere else.
+HOME = Path(os.environ.get("AQI_HOME", ROOT))
+DATA_DIR = HOME / "data"
 RAW_PATH = DATA_DIR / "daily_raw.parquet"
 PREDICTIONS_DIR = DATA_DIR / "predictions"
 REFERENCE_PATH = DATA_DIR / "reference.parquet"  # training features of the registered model
 MONITORING_PATH = DATA_DIR / "monitoring.parquet"  # saved forecasts joined with what happened
 
-# Overridable so a container can keep the store on a mounted volume.
-MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{ROOT / 'mlflow.db'}")
+MLFLOW_TRACKING_URI = os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{HOME / 'mlflow.db'}")
+ARTIFACT_ROOT = HOME / "mlruns"  # for experiments created from now on
 EXPERIMENT_NAME = "hanoi-pm25-next-day"
 MODEL_NAME = "hanoi-pm25"
 
