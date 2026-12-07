@@ -785,9 +785,9 @@ with main:
         st.markdown(dedent(f"""
         | Lúc (giờ Hà Nội) | Việc |
         |---|---|
-        | 07:00 mỗi ngày | Flow daily-forecast: cập nhật → dự báo → theo dõi |
-        | 09:00 mỗi ngày | Chạy lại nếu lần 07:00 chưa ra dự báo |
-        | 06:00 thứ Hai | Flow weekly-retrain: cập nhật → train → gate → refit |
+        | ~07:17 mỗi ngày | Flow daily-forecast: cập nhật → dự báo → theo dõi |
+        | ~09:17 mỗi ngày | Chạy lại nếu lần đầu chưa ra dự báo |
+        | ~06:17 thứ Hai | Flow weekly-retrain: cập nhật → train → gate → refit |
 
         Lần tải dữ liệu gần nhất: **{synced_at:%H:%M %d/%m/%Y}**.
         [Xem các lần chạy](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/pipeline.yml) ·

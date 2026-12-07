@@ -213,7 +213,7 @@ Backfill a forecast for a past day: `.venv/bin/python -m aqi.predict --run-date 
 </p>
 
 On the server side, opening a page only reads local files (`data/`, `mlflow.db`); the Open-Meteo API is called only from the Pipeline page buttons. The browser loads the Nunito font from Google Fonts and the map tiles from CARTO.
-**Hosted demo.** Without local data, the app switches to demo mode (`app/demo_state.py`): it downloads the state that the GitHub Actions pipeline publishes on the `state` branch, refreshes it at most once an hour, and replaces the Pipeline buttons with the run schedule. This is how it runs on Streamlit Community Cloud with `requirements.txt`; nothing has to be uploaded by hand.
+**Hosted demo.** Without local data, the app switches to demo mode (`app/demo_state.py`): it downloads the state that the GitHub Actions pipeline publishes on the `state` branch, refreshes it at most once an hour, and replaces the Pipeline buttons with the run schedule. This is how it runs on Streamlit Community Cloud with `requirements.txt`; nothing has to be uploaded by hand. If the repository is private, add a read-only GitHub token as the Streamlit secret `AQI_STATE_TOKEN` (fine-grained, *Contents: read* on this repo only).
 
 "Bụi", the mascot, and the skyline are drawn in SVG by `app/ui_style.py`. To use your own picture behind the haze, put `app/assets/hero.jpg` (an image you have the rights to).
 

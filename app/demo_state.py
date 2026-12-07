@@ -17,8 +17,10 @@ from pathlib import Path
 REPO_DATA = Path(__file__).resolve().parents[1] / "data" / "daily_raw.parquet"
 # Must match AQI_HOME in .github/workflows/pipeline.yml (overridable for local testing).
 DEMO_HOME = os.environ.get("AQI_DEMO_HOME", "/tmp/hanoi-aqi")
-STATE_URL = os.environ.get(
-    "AQI_STATE_URL", "https://codeload.github.com/vminh21/hanoi-aqi-mlops/tar.gz/refs/heads/state")
+REPO = "vminh21/hanoi-aqi-mlops"
+STATE_URL = os.environ.get("AQI_STATE_URL", f"https://codeload.github.com/{REPO}/tar.gz/refs/heads/state")
+# For a private repo: a read-only token (Streamlit secret or env var) switches to the authenticated API.
+TOKEN_VAR = "AQI_STATE_TOKEN"
 STATE_ITEMS = ("data", "mlflow.db", "mlruns")
 
 
@@ -54,9 +56,15 @@ def extract_state(archive: bytes, home: Path) -> None:
             shutil.move(str(src), str(dst))
 
 
-def download_state(home: Path, url: str = STATE_URL) -> None:
+def download_state(home: Path, url: str | None = None) -> None:
     import requests
 
-    resp = requests.get(url, timeout=120)
+    token = os.environ.get(TOKEN_VAR)
+    if url is None and token:
+        url = f"https://api.github.com/repos/{REPO}/tarball/state"
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
+    else:
+        url, headers = url or STATE_URL, {}
+    resp = requests.get(url, headers=headers, timeout=120)
     resp.raise_for_status()
     extract_state(resp.content, home)
