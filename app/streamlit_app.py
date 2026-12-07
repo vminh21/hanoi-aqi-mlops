@@ -22,7 +22,7 @@ import streamlit as st
 from sklearn.metrics import mean_absolute_error
 
 import ui_style as ui
-from aqi import config
+from aqi import config, monitor
 from aqi.features import TARGET, feature_columns, make_features
 from aqi.predict import build_input, us_aqi_category
 from aqi.train import evaluation_model_uri, model_input, time_split
@@ -354,8 +354,8 @@ with main:
             ("1", "Lấy dữ liệu", "PM2.5 và thời tiết hôm qua từ Open-Meteo.", "07:00", True),
             ("2", "Dự báo", "Model đoán PM2.5 trung bình của ngày mai.", "07:00", True),
             ("3", "Lưu kết quả", "Để hôm sau so với thực tế.", "07:00", True),
-            ("4", "Retrain", "Model mới chỉ được dùng nếu đoán tốt hơn model cũ.", "thứ Hai", True),
-            ("5", "Theo dõi", "Cảnh báo khi model bắt đầu đoán sai nhiều.", "sắp làm", False),
+            ("4", "Retrain", "Train lại với dữ liệu mới, chỉ dùng nếu qua kiểm tra chất lượng.", "thứ Hai", True),
+            ("5", "Theo dõi", "So dự báo hôm qua với thực tế, cảnh báo nếu model thua baseline.", "07:00", True),
         ]), unsafe_allow_html=True)
 
         st.write("")
@@ -724,6 +724,32 @@ with main:
         if hist.empty:
             st.info("Chưa có dự báo nào. Vào tab **Pipeline** và chạy flow daily-forecast.", icon=":material/info:")
         else:
+            report = monitor.forecast_vs_actual(daily, monitor.load_predictions(config.PREDICTIONS_DIR))
+            h = monitor.health(report)
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Số ngày đã đối chiếu", h.observed_days)
+            if h.mae_7 is None:
+                c2.metric("MAE 7 ngày", "chưa đủ", help="Cần ít nhất 7 ngày dự báo đã có số liệu thực tế.")
+                c3.metric("MAE baseline 7 ngày", "chưa đủ")
+            else:
+                c2.metric("MAE 7 ngày", f"{h.mae_7:.2f}", delta=f"{h.mae_7 - h.baseline_mae_7:+.2f} so với baseline",
+                          delta_color="inverse")
+                c3.metric("MAE baseline 7 ngày", f"{h.baseline_mae_7:.2f}")
+            if h.alert:
+                st.error("7 ngày gần nhất model đoán tệ hơn cả cách \"mai = hôm nay\". Nên xem lại dữ liệu hoặc retrain.",
+                         icon=":material/notification_important:")
+            obs = report.dropna(subset=["actual"])
+            if len(obs) >= 2:
+                long = (obs[["actual", "forecast", "baseline"]]
+                        .rename(columns={"actual": "Thực tế", "forecast": "Dự báo", "baseline": "Baseline"})
+                        .reset_index(names="date").melt("date", var_name="Đường", value_name="pm25"))
+                st.altair_chart(styled(alt.Chart(long).mark_line(point=True, strokeWidth=2).encode(
+                    x=alt.X("date:T", title="Ngày được dự báo"), y=alt.Y("pm25:Q", title="PM2.5 TB (µg/m³)"),
+                    color=alt.Color("Đường:N", title=None, scale=alt.Scale(
+                        domain=["Thực tế", "Dự báo", "Baseline"], range=[ui.TEXT, ui.ACCENT, ui.NEUTRAL])),
+                    tooltip=[alt.Tooltip("date:T", title="Ngày", format="%d/%m/%Y"), "Đường:N",
+                             alt.Tooltip("pm25:Q", title="PM2.5", format=".1f")],
+                ).properties(height=260)), width="stretch")
             st.dataframe(hist, width="stretch", hide_index=True)
 
     # ---------------------------------------------------------------- pipeline

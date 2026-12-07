@@ -47,6 +47,7 @@ The goal is less about the best possible model and more about the lifecycle arou
 2. **Check.** Stop with a clear error if yesterday's PM2.5 or weather is missing. Prefect retries twice, 10 minutes apart, in case the data is published late.
 3. **Forecast.** Build yesterday's features and predict today's mean PM2.5 with the latest registered model.
 4. **Save.** Write the forecast, its inputs and the exact model version to `data/predictions/<date>.parquet`, so it can be compared with the real value the next day.
+5. **Monitor.** Join every past forecast with what actually happened, compute the 7- and 30-day MAE of the model and of the baseline, and log a warning if the model did worse than the baseline over the last 7 days (`data/monitoring.parquet`).
 
 **Every Monday at 06:00 (`weekly-retrain` flow)**
 
@@ -145,6 +146,7 @@ make test
 | `make daily` | Run the Prefect `daily-forecast` flow once (`update` → `predict`) |
 | `make retrain` | Run the Prefect `weekly-retrain` flow once (`update` → `train` → gate) |
 | `make serve` | Keep running and trigger both flows on schedule (Ctrl+C to stop) |
+| `make monitor` | Score saved forecasts against actuals and print the 7-day MAE |
 | `make report` | Redraw `images/test_forecast.png` |
 | `make ui` | Open the interactive app at http://localhost:8501 (see [App](#app)) |
 | `make grid` | Fetch 7 days of PM2.5 on a 7×7 grid for the app's 3D map |
@@ -160,6 +162,20 @@ Flow run 'daily-forecast' - Finished in state Completed()
 
 `make serve` starts a temporary Prefect server that lives only while the process runs.
 To keep run history and use the Prefect UI, start `prefect server start` in another terminal and set `PREFECT_API_URL=http://127.0.0.1:4200/api` before running `make serve`.
+
+### Running on GitHub Actions
+
+The [`pipeline`](.github/workflows/pipeline.yml) workflow is the production scheduler, so no laptop has to stay on:
+
+| When (Hanoi time) | Job |
+|---|---|
+| Every day 07:00 | `daily-forecast` flow (update → forecast → monitor) |
+| Every day 09:00 | Second try, skipped if today's forecast already exists |
+| Monday 06:00 | `weekly-retrain` flow (update → train → gate → refit) |
+| Manual | `bootstrap`: full history backfill, first model, first forecast |
+
+Runners are temporary, so the state (daily table, forecasts, monitoring report, MLflow store) lives on the [`state`](../../tree/state) branch. Each run restores it with [`scripts/state.sh`](scripts/state.sh), runs the flow, and commits the result back as `github-actions[bot]`. Code stays on `main`.
+The cloud registry is separate from a local one, so version numbers differ. Use either the workflow or `make serve`, not both, against the same data.
 
 Backfill a forecast for a past day: `.venv/bin/python -m aqi.predict --run-date 2026-11-30`
 
@@ -197,10 +213,13 @@ hanoi-aqi-mlops/
 │   ├── train.py      # time split, baseline comparison, quality gate, MLflow registry
 │   ├── predict.py    # batch prediction with the registered model
 │   ├── flows.py      # Prefect flows: daily forecast, weekly retrain, schedules
+│   ├── monitor.py    # forecast vs actual, rolling MAE, alert when worse than baseline
 │   ├── grid.py       # 7×7 PM2.5 grid for the 3D map
 │   └── report.py     # forecast-vs-actual chart for this README
 ├── app/              # Streamlit UI (streamlit_app.py) and its visual layer (ui_style.py)
-├── tests/            # leakage, lag alignment, upsert, AQI category
+├── tests/            # leakage, lag alignment, upsert, gate and refit, monitoring
+├── scripts/state.sh  # restore/save pipeline state on the `state` branch
+├── .github/workflows # ci.yml (lint + tests), pipeline.yml (scheduled runs)
 ├── images/
 ├── Makefile
 └── pyproject.toml
@@ -232,7 +251,7 @@ Generated files (`data/`, `mlflow.db`, `mlruns/`) are git-ignored.
 | Data | Open-Meteo APIs, `requests`, pandas, Parquet |
 | Model | scikit-learn `HistGradientBoostingRegressor` |
 | Experiment tracking & registry | MLflow (SQLite backend) |
-| Orchestration | Prefect 3 (cron schedules, retries) |
+| Orchestration | Prefect 3 (flows, retries), GitHub Actions (schedule, state branch) |
 | App | Streamlit, Altair, pydeck |
 | Quality | pytest, pyflakes, GitHub Actions CI, Makefile |
 
@@ -243,9 +262,10 @@ Each step follows one module of the MLOps Zoomcamp.
 - [x] **Problem framing:** baseline and first model
 - [x] **Experiment tracking:** MLflow tracking and model registry
 - [ ] **Tuning:** hyperparameter search with Optuna, and promoting the best run with an `@champion` alias
-- [x] **Orchestration:** Prefect flows for the daily `update → predict` and the weekly `update → retrain → gate`, scheduled in Hanoi time
+- [x] **Orchestration:** Prefect flows for the daily `update → predict → monitor` and the weekly `update → retrain → gate`, run on schedule by GitHub Actions
 - [ ] **Deployment:** a Docker image for the batch job, plus an optional FastAPI `/forecast` endpoint
-- [ ] **Monitoring:** an Evidently drift report against the reference data, forecast-vs-actual MAE once each day is observed, metrics stored in Postgres, a Grafana dashboard, and automatic retraining when a threshold is crossed
+- [x] **Monitoring (basic):** forecast-vs-actual MAE every day, compared with the baseline, with an alert in the flow log and the app
+- [ ] **Monitoring (full):** an Evidently drift report against the reference data, metrics in Postgres, a Grafana dashboard, and automatic retraining when the alert fires
 - [ ] **Best practices:** ruff with pre-commit, an integration test, GitHub Actions CI, and Terraform for cloud storage
 - [x] **Fresher production model:** once the gate passes, refit on all data, so production is at most a week old
 - [x] **Weather-forecast features for *t+1*:** test MAE 10.92 → 8.76

@@ -13,7 +13,7 @@ import pandas as pd
 from prefect import flow, get_run_logger, serve, task
 from prefect.schedules import Cron
 
-from aqi import config
+from aqi import config, monitor
 from aqi.ingest import RECENT_DAYS, QuotaExhausted, update_recent
 from aqi.predict import Forecast, predict_for
 from aqi.train import TrainResult, train_model
@@ -52,6 +52,15 @@ def forecast(run_date: date) -> Forecast:
 
 
 @task
+def check_forecasts() -> monitor.Health:
+    """Score every saved forecast whose day has passed; warn if the model trails the baseline."""
+    logger = get_run_logger()
+    health = monitor.run()
+    (logger.warning if health.alert else logger.info)(health.summary())
+    return health
+
+
+@task
 def retrain() -> TrainResult:
     logger = get_run_logger()
     result = train_model(pd.read_parquet(config.RAW_PATH))
@@ -67,7 +76,9 @@ def daily_forecast(run_date: str | None = None) -> Forecast:
     """Refresh the last few weeks of data, then forecast the day after run_date (default: yesterday)."""
     day = date.fromisoformat(run_date) if run_date else config.today() - timedelta(days=1)
     update_data()
-    return forecast(day)
+    fc = forecast(day)
+    check_forecasts()
+    return fc
 
 
 @flow(name="weekly-retrain", log_prints=True)

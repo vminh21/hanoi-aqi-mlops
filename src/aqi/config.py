@@ -15,6 +15,7 @@ DATA_DIR = ROOT / "data"
 RAW_PATH = DATA_DIR / "daily_raw.parquet"
 PREDICTIONS_DIR = DATA_DIR / "predictions"
 REFERENCE_PATH = DATA_DIR / "reference.parquet"  # training features of the registered model
+MONITORING_PATH = DATA_DIR / "monitoring.parquet"  # saved forecasts joined with what happened
 
 MLFLOW_TRACKING_URI = f"sqlite:///{ROOT / 'mlflow.db'}"
 EXPERIMENT_NAME = "hanoi-pm25-next-day"

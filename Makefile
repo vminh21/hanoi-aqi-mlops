@@ -1,7 +1,7 @@
 PY := .venv/bin/python
 export MLFLOW_DISABLE_AGENT_HINT=1
 
-.PHONY: setup ingest update train predict report daily retrain serve ui grid test mlflow-ui
+.PHONY: setup ingest update train predict report daily retrain serve ui grid monitor test mlflow-ui
 
 setup:
 	python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev,app]"
@@ -32,6 +32,9 @@ grid:
 
 ui:
 	.venv/bin/streamlit run app/streamlit_app.py
+
+monitor:
+	$(PY) -m aqi.monitor
 
 report:
 	$(PY) -m aqi.report
