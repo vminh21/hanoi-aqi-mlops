@@ -107,7 +107,7 @@ flowchart LR
 | Validation | **10.26** | 14.36 | 29% |
 | Test | **8.76** | 11.67 | 25% |
 
-<sub>As of 2026-12-08, MLflow run `fe7f419e`. Scores come from the holdout model (trained up to 2025-12-11), so the test window is unseen. The registered production model `hanoi-pm25` v5 is the same recipe refit on every day up to 2026-12-06. Every `make train` refreshes these numbers.</sub>
+<sub>As of 2026-12-08. Scores come from the holdout model (trained up to 2025-12-11), so the test window is unseen. The production model is the same recipe refit on every day up to 2026-12-06: cloud registry v1 in the live demo (local registry v5 during development, same scores). Every retrain refreshes these numbers.</sub>
 
 **What moved the needle:** adding the weather *forecast* for day *t+1*. Without it (v3/v4) the test MAE was 10.92, only 6% better than the baseline, because today's data says little about a front arriving tomorrow. With it, test MAE dropped to 8.76.
 Permutation importance confirms why: tomorrow's forecast maximum wind is the second most important feature, after today's PM2.5 peak, since wind is what disperses pollution.
