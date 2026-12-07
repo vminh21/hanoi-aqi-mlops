@@ -34,7 +34,7 @@ from aqi.features import TARGET, feature_columns, make_features  # noqa: E402
 from aqi.predict import build_input, us_aqi_category  # noqa: E402
 from aqi.train import evaluation_model_uri, model_input, time_split  # noqa: E402
 
-st.set_page_config(page_title="Hanoi PM2.5 · MLOps", page_icon=":material/air:", layout="wide")
+st.set_page_config(page_title="SmogCast · Hanoi PM2.5", page_icon=":material/air:", layout="wide")
 st.markdown(ui.PAGE_CSS + ui.PLAY_CSS + ui.NAV_CSS, unsafe_allow_html=True)
 
 
@@ -790,8 +790,8 @@ with main:
         | ~06:17 thứ Hai | Flow weekly-retrain: cập nhật → train → gate → refit |
 
         Lần tải dữ liệu gần nhất: **{synced_at:%H:%M %d/%m/%Y}**.
-        [Xem các lần chạy](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/pipeline.yml) ·
-        [Xem nhánh state](https://github.com/vminh21/hanoi-aqi-mlops/tree/state)
+        [Xem các lần chạy](https://github.com/vminh21/smogcast/actions/workflows/pipeline.yml) ·
+        [Xem nhánh state](https://github.com/vminh21/smogcast/tree/state)
         """))
 
     if page == "pipeline" and not DEMO:

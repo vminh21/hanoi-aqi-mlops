@@ -2,7 +2,7 @@
 # docker compose up -d                         # scheduler + app at http://localhost:8501
 x-common: &common
   build: .
-  image: hanoi-aqi-mlops
+  image: smogcast
   volumes:
     - ./docker-state:/app/state
 

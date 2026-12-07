@@ -17,7 +17,7 @@ from pathlib import Path
 REPO_DATA = Path(__file__).resolve().parents[1] / "data" / "daily_raw.parquet"
 # Must match AQI_HOME in .github/workflows/pipeline.yml (overridable for local testing).
 DEMO_HOME = os.environ.get("AQI_DEMO_HOME", "/tmp/hanoi-aqi")
-REPO = "vminh21/hanoi-aqi-mlops"
+REPO = "vminh21/smogcast"
 STATE_URL = os.environ.get("AQI_STATE_URL", f"https://codeload.github.com/{REPO}/tar.gz/refs/heads/state")
 # For a private repo: a read-only token (Streamlit secret or env var) switches to the authenticated API.
 TOKEN_VAR = "AQI_STATE_TOKEN"

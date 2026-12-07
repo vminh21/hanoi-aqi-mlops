@@ -1,5 +1,5 @@
 [project]
-name = "hanoi-aqi-mlops"
+name = "smogcast"
 version = "0.1.0"
 description = "Next-day PM2.5 forecasting for Hanoi with an end-to-end MLOps pipeline"
 requires-python = ">=3.11,<3.13"

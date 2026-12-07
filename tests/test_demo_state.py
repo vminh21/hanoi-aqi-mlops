@@ -11,7 +11,7 @@ def _tarball(files: dict[str, bytes]) -> bytes:
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
         for name, data in files.items():
-            info = tarfile.TarInfo(f"hanoi-aqi-mlops-state/{name}")
+            info = tarfile.TarInfo(f"smogcast-state/{name}")
             info.size = len(data)
             tar.addfile(info, io.BytesIO(data))
     return buf.getvalue()

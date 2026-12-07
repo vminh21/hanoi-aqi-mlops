@@ -1,9 +1,9 @@
-# Hanoi AQI MLOps
+# SmogCast
 
-**A daily next-day PM2.5 forecast for Hanoi, with a production-style ML pipeline around the model.**
+**Daily PM2.5 forecasts for Hanoi, with a production-style MLOps pipeline around the model.**
 
-[![CI](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/ci.yml/badge.svg)](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/ci.yml)
-[![Pipeline](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/pipeline.yml/badge.svg)](https://github.com/vminh21/hanoi-aqi-mlops/actions/workflows/pipeline.yml)
+[![CI](https://github.com/vminh21/smogcast/actions/workflows/ci.yml/badge.svg)](https://github.com/vminh21/smogcast/actions/workflows/ci.yml)
+[![Pipeline](https://github.com/vminh21/smogcast/actions/workflows/pipeline.yml/badge.svg)](https://github.com/vminh21/smogcast/actions/workflows/pipeline.yml)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![MLflow](https://img.shields.io/badge/MLflow-tracking%20%2B%20registry-0194E2?logo=mlflow&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-HistGradientBoosting-F7931E?logo=scikitlearn&logoColor=white)
@@ -136,8 +136,8 @@ All three APIs are free and need no API key. A day is kept only if at least 18 o
 Requires Python 3.12 and `make`.
 
 ```bash
-git clone https://github.com/vminh21/hanoi-aqi-mlops.git
-cd hanoi-aqi-mlops
+git clone https://github.com/vminh21/smogcast.git
+cd smogcast
 
 make setup      # create .venv and install dependencies
 make ingest     # one-off backfill: 2022-08 → yesterday into data/daily_raw.parquet (~1,600 days)
@@ -224,7 +224,7 @@ On the server side, opening a page only reads local files (`data/`, `mlflow.db`)
 ## Project structure
 
 ```
-hanoi-aqi-mlops/
+smogcast/
 ├── src/aqi/
 │   ├── config.py     # location, paths, MLflow names
 │   ├── ingest.py     # Open-Meteo → daily table, retries on rate limits and timeouts
