@@ -9,6 +9,9 @@ import numpy as np
 import pandas as pd
 
 LAGS = [1, 2, 3, 7]
+# Columns that must be present on a day for its row to be usable for prediction.
+REQUIRED_DAILY = ["pm25_mean", "temperature_2m_mean", "relative_humidity_2m_mean",
+                  "precipitation_sum", "wind_speed_10m_max", "wind_direction_10m_dominant"]
 ROLLING = [3, 7, 14]
 TARGET = "target_pm25_next_day"
 
@@ -40,6 +43,14 @@ def make_features(daily: pd.DataFrame) -> pd.DataFrame:
 
     feats[TARGET] = df["pm25_mean"].shift(-1)
     return feats
+
+
+def missing_inputs(daily: pd.DataFrame, day: pd.Timestamp) -> list[str]:
+    """Required columns that are absent or null for `day` (all of them if the day is missing)."""
+    if day not in daily.index:
+        return list(REQUIRED_DAILY)
+    row = daily.loc[day]
+    return [c for c in REQUIRED_DAILY if c not in row or pd.isna(row[c])]
 
 
 def feature_columns(feats: pd.DataFrame) -> list[str]:

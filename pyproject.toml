@@ -10,10 +10,12 @@ dependencies = [
     "requests>=2.31",
     "scikit-learn>=1.4",
     "mlflow>=2.12",
+    "prefect>=3,<4",
 ]
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "matplotlib>=3.8"]
+app = ["streamlit>=1.40"]
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -9,6 +9,7 @@ import pandas as pd
 import requests
 
 from aqi import config
+from aqi.features import missing_inputs
 
 AIR_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
@@ -21,6 +22,18 @@ WEATHER_VARS = [
     "wind_speed_10m_max",
     "wind_direction_10m_dominant",
 ]
+# Days re-fetched by the daily update; recent CAMS values can be revised.
+RECENT_DAYS = 30
+
+
+class IncompleteData(RuntimeError):
+    """The newest day is not fully published yet; retrying later can help."""
+
+
+class QuotaExhausted(RuntimeError):
+    """Open-Meteo daily quota is used up; retrying before tomorrow is pointless."""
+
+
 # The archive API covers up to yesterday; the forecast API only fills a gap if archive lags.
 ARCHIVE_LAG_DAYS = 1
 
@@ -44,7 +57,7 @@ def _get(url: str, params: dict) -> dict:
             if resp.status_code != 429 or last_try:
                 break
             if "Daily API request limit" in resp.text:
-                raise RuntimeError(f"Open-Meteo daily quota exhausted for {url}; retry tomorrow.")
+                raise QuotaExhausted(f"Open-Meteo daily quota exhausted for {url}; retry tomorrow.")
         time.sleep(10 * 2**attempt)
     resp.raise_for_status()
     return resp.json()
@@ -65,7 +78,7 @@ def fetch_pm25_daily(start: date, end: date) -> pd.DataFrame:
 
 def fetch_weather_daily(start: date, end: date) -> pd.DataFrame:
     frames = []
-    archive_end = min(end, date.today() - timedelta(days=ARCHIVE_LAG_DAYS))
+    archive_end = min(end, config.today() - timedelta(days=ARCHIVE_LAG_DAYS))
     if start <= archive_end:
         js = _get(ARCHIVE_URL, {
             "daily": ",".join(WEATHER_VARS),
@@ -93,12 +106,39 @@ def build_daily(start: date, end: date) -> pd.DataFrame:
     return pm.join(weather, how="inner").sort_index()
 
 
+def upsert(existing: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """Merge new days into the table; on overlap the new values win."""
+    kept = existing[~existing.index.isin(new.index)]
+    return pd.concat([kept, new]).sort_index()
+
+
+def update_recent(days: int = RECENT_DAYS) -> pd.DataFrame:
+    """Re-fetch the last `days` complete days and upsert them into the local table."""
+    if not config.RAW_PATH.exists():
+        raise FileNotFoundError(f"{config.RAW_PATH} not found; run a full backfill first (make ingest).")
+    end = config.today() - timedelta(days=1)
+    new = build_daily(end - timedelta(days=days - 1), end)
+    merged = upsert(pd.read_parquet(config.RAW_PATH), new)
+    merged.to_parquet(config.RAW_PATH)
+    # Save what we have, but flag it if yesterday is not complete yet.
+    if missing := missing_inputs(new, pd.Timestamp(end)):
+        raise IncompleteData(f"{end} is not complete yet (missing: {', '.join(missing)}).")
+    return new
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--start", default=config.HISTORY_START)
     # Default stops where the weather archive ends, so a full backfill never needs the forecast API.
-    parser.add_argument("--end", default=(date.today() - timedelta(days=ARCHIVE_LAG_DAYS)).isoformat())
+    parser.add_argument("--end", default=(config.today() - timedelta(days=ARCHIVE_LAG_DAYS)).isoformat())
+    parser.add_argument("--recent", type=int, metavar="DAYS",
+                        help="Only re-fetch the last DAYS days and merge them into the existing table.")
     args = parser.parse_args()
+
+    if args.recent:
+        new = update_recent(args.recent)
+        print(f"Updated {len(new)} days ({new.index.min().date()} → {new.index.max().date()}) in {config.RAW_PATH}")
+        return
 
     df = build_daily(date.fromisoformat(args.start), date.fromisoformat(args.end))
     config.DATA_DIR.mkdir(exist_ok=True)

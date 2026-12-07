@@ -47,3 +47,12 @@ def test_aqi_category():
     assert us_aqi_category(5) == "Good"
     assert us_aqi_category(40) == "Unhealthy for Sensitive Groups"
     assert us_aqi_category(300) == "Hazardous"
+
+
+def test_missing_inputs_flags_null_weather_and_missing_days():
+    from aqi.features import missing_inputs
+    daily = _daily()
+    assert missing_inputs(daily, pd.Timestamp("2024-01-10")) == []
+    daily.loc["2024-01-10", "precipitation_sum"] = np.nan
+    assert missing_inputs(daily, pd.Timestamp("2024-01-10")) == ["precipitation_sum"]
+    assert len(missing_inputs(daily, pd.Timestamp("2030-01-01"))) == 6
