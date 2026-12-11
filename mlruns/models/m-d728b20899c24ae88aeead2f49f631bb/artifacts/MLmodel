@@ -1,0 +1,48 @@
+artifact_path: file:///tmp/hanoi-aqi/mlruns/models/m-d728b20899c24ae88aeead2f49f631bb/artifacts
+flavors:
+  python_function:
+    env:
+      conda: conda.yaml
+      virtualenv: python_env.yaml
+    loader_module: mlflow.sklearn
+    model_path: model.skops
+    predict_fn: predict
+    python_version: 3.12.16
+  sklearn:
+    code: null
+    pickled_model: model.skops
+    serialization_format: skops
+    sklearn_version: 1.9.1
+    skops_trusted_types:
+    - sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor
+is_signature_from_type_hint: false
+mlflow_version: 3.18.0
+model_id: m-d728b20899c24ae88aeead2f49f631bb
+model_size_bytes: 1566006
+model_uuid: m-d728b20899c24ae88aeead2f49f631bb
+prompts: null
+run_id: dc3367f65a674c7b9ad489908802214b
+signature:
+  inputs: '[{"type": "double", "name": "pm25_today", "required": true}, {"type": "double",
+    "name": "pm25_max_today", "required": true}, {"type": "double", "name": "pm25_lag_1",
+    "required": false}, {"type": "double", "name": "pm25_lag_2", "required": false},
+    {"type": "double", "name": "pm25_lag_3", "required": false}, {"type": "double",
+    "name": "pm25_lag_7", "required": false}, {"type": "double", "name": "pm25_roll_3",
+    "required": false}, {"type": "double", "name": "pm25_roll_7", "required": false},
+    {"type": "double", "name": "pm25_roll_14", "required": false}, {"type": "double",
+    "name": "temperature_2m_mean", "required": true}, {"type": "long", "name": "relative_humidity_2m_mean",
+    "required": true}, {"type": "double", "name": "precipitation_sum", "required":
+    true}, {"type": "double", "name": "wind_speed_10m_max", "required": true}, {"type":
+    "double", "name": "wind_dir_sin", "required": true}, {"type": "double", "name":
+    "wind_dir_cos", "required": true}, {"type": "double", "name": "fc_temp_next",
+    "required": false}, {"type": "double", "name": "fc_rh_next", "required": false},
+    {"type": "double", "name": "fc_precip_next", "required": false}, {"type": "double",
+    "name": "fc_wind_next", "required": false}, {"type": "double", "name": "fc_rain_change",
+    "required": false}, {"type": "double", "name": "fc_wind_change", "required": false},
+    {"type": "double", "name": "doy_sin", "required": true}, {"type": "double", "name":
+    "doy_cos", "required": true}, {"type": "integer", "name": "dow_tomorrow", "required":
+    true}]'
+  outputs: '[{"type": "tensor", "tensor-spec": {"dtype": "float64", "shape": [-1]}}]'
+  params: null
+type_hint_from_example: false
+utc_time_created: '2026-12-07 18:50:29.686141'
